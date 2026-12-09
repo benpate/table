@@ -16,6 +16,8 @@ This package renders a server-side editable grid over htmx: columns are `form.El
 - **`DoEdit` is not atomic — on error the caller MUST discard the object.** It writes field-by-field through `Schema.Set`, which validates each value as it writes (and can clamp, truncate, or reject), so a later field failing leaves earlier fields already written into `widget.Object`. That is the documented contract in [table_do.go](table_do.go): never persist an object after `Do`/`DoEdit` returned an error.
 - **`DoEdit` only writes fields present in the Form — that is the mass-assignment guard.** It iterates `widget.Form.AllElements()`, which also prunes `ReadOnly` elements, so extra keys in the posted data are silently ignored and read-only columns cannot be set. Do not "optimize" the loop to iterate the posted map instead.
 
+- **An error names the path and the row index, and never carries the posted row or the table's rows.** Every reported error is stored with its details, and a table can hold credentials: Emissary's setup console edits its template locations, with their S3 keys, through `Do`. `errorDetails_test.go` pins the three sites that once attached them.
+
 ## HTML conventions
 
 - **Icon markup is injected raw via `InnerHTML` — the `IconProvider` is a trust boundary.** The table asks it for `plus`, `save`, `cancel`, `edit`, and `delete`; the interface is satisfied structurally (Emissary passes `factory.Icons()`). Never route end-user data through an IconProvider.

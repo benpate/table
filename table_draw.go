@@ -225,7 +225,7 @@ func (widget Table) drawTable(editRow null.Int, addRow bool, focusColumn int, bu
 		rowValue, err := tableSchema.Get(tableValue, strconv.Itoa(rowIndex))
 
 		if err != nil {
-			return derp.Wrap(err, location, "Getting row data", tableSchema, tableValue, rowIndex, tableLength)
+			return derp.Wrap(err, location, "Getting row data", widget.Path, rowIndex, tableLength)
 		}
 
 		if canEdit && editRow.IsPresent() && (editRow.Int() == rowIndex) {

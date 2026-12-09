@@ -71,7 +71,7 @@ func (widget Table) DoEdit(data map[string]any, editIndex int) error {
 
 	// Cannot be greater than length (but equal to length is okay because it means "add a new row")
 	case editIndex > length:
-		return derp.Internal(location, "Edit index out of range (too large)", data, widget.Path, tableData, length, editIndex)
+		return derp.Internal(location, "Edit index out of range (too large)", widget.Path, length, editIndex)
 
 	// Verify permission to add
 	case editIndex == length:
@@ -99,7 +99,7 @@ func (widget Table) DoEdit(data map[string]any, editIndex int) error {
 	for _, field := range widget.Form.AllElements() {
 		path := list.ByDot(widget.Path, strconv.Itoa(editIndex), field.Path)
 		if err := widget.Schema.Set(widget.Object, path.String(), data[field.Path]); err != nil {
-			return derp.Wrap(err, location, "Setting value in table", path.String(), data)
+			return derp.Wrap(err, location, "Setting value in table", path.String())
 		}
 	}
 
