@@ -3,6 +3,7 @@ package table
 import (
 	"bytes"
 	"io"
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
@@ -283,11 +284,12 @@ func cssLength(width string) string {
 	return width
 }
 
-// focusField returns a copy of the form element with its "focus" option enabled.
-// It deep-copies the Options map so the shared Form definition is never mutated during rendering.
+// focusField returns a copy of the form element with its "focus" option enabled, leaving the
+// shared Form definition unchanged.
 func focusField(field form.Element) form.Element {
 
-	options := field.Options.Clone()
+	// Only a top-level key changes, so a shallow copy keeps the write out of the shared Form
+	options := maps.Clone(field.Options)
 	options.SetBool("focus", true)
 
 	field.Options = options

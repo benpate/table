@@ -1,6 +1,6 @@
 module github.com/benpate/table
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/benpate/derp v0.51.0
@@ -13,7 +13,7 @@ require (
 require (
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/benpate/exp v0.12.0 // indirect
-	github.com/benpate/redact v0.1.0 // indirect
+	github.com/benpate/redact v0.2.0 // indirect
 	github.com/gorilla/css v1.0.1 // indirect
 	github.com/mattn/go-colorable v0.1.16 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
