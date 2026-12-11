@@ -112,6 +112,19 @@ func TestDo_NoAction(t *testing.T) {
 	assert.Equal(t, "John Connor", db.Data[0]["name"])
 }
 
+// A nil URL carries no query parameters, so Do changes nothing.
+func TestDo_NilURL(t *testing.T) {
+
+	table := newTestTable()
+	db := table.Object.(*testDatabase)
+
+	err := table.Do(nil, map[string]any{"name": "ignored"})
+
+	require.NoError(t, err)
+	assert.Equal(t, 2, len(db.Data))
+	assert.Equal(t, "John Connor", db.Data[0]["name"])
+}
+
 func TestDo_EditNotNumeric(t *testing.T) {
 
 	table := newTestTable()

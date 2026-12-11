@@ -62,6 +62,21 @@ func TestDraw_Edit(t *testing.T) {
 	assert.Contains(t, result, `value="John Connor"`) // existing value loaded into the input
 }
 
+// A nil URL carries no query parameters, so the table draws view-only.
+func TestDraw_NilURL(t *testing.T) {
+
+	table := newTestTable()
+	var buffer bytes.Buffer
+
+	err := table.Draw(nil, &buffer)
+
+	require.NoError(t, err)
+	result := buffer.String()
+	assert.Contains(t, result, `<div class="grid"`)
+	assert.Contains(t, result, "John Connor")
+	assert.NotContains(t, result, "<form")
+}
+
 func TestDraw_EditNotNumeric(t *testing.T) {
 
 	table := newTestTable()

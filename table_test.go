@@ -1,7 +1,10 @@
 package table
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -394,38 +397,132 @@ func FuzzGetURL(f *testing.F) {
  * Required-Field Contract
  *
  * Schema, Form, and Icons are documented as required, and New() takes all three.
- * Leaving one nil is a programming error, and the widget panics rather than
- * rendering something wrong. These tests pin that contract so the behavior is a
- * decision rather than an accident -- note that it is NOT uniform: a nil Schema
- * is reported as an error on the Draw path (getTableElement guards it) but
- * panics on the Do path.
+ * Leaving one nil is a programming error, which every entry point reports as an
+ * error instead of panicking.
  ******************************************/
 
-func TestTable_NilSchemaPanicsInDoEdit(t *testing.T) {
+// drawCalls returns every exported way to draw a table, each writing to the given buffer.
+func drawCalls(buffer io.Writer) map[string]func(Table) error {
+	return map[string]func(Table) error{
+		"Draw":           func(table Table) error { return table.Draw(&url.URL{RawQuery: "edit=0"}, buffer) },
+		"DrawView":       func(table Table) error { return table.DrawView(buffer) },
+		"DrawAdd":        func(table Table) error { return table.DrawAdd(buffer) },
+		"DrawEdit":       func(table Table) error { return table.DrawEdit(0, buffer) },
+		"DrawViewString": func(table Table) error { _, err := table.DrawViewString(); return err },
+		"DrawAddString":  func(table Table) error { _, err := table.DrawAddString(); return err },
+		"DrawEditString": func(table Table) error { _, err := table.DrawEditString(0); return err },
+	}
+}
+
+// Every draw method reports a nil Form as an error.
+func TestTable_NilFormFailsInDraw(t *testing.T) {
+
+	for name, draw := range drawCalls(&bytes.Buffer{}) {
+		t.Run(name, func(t *testing.T) {
+			table := newTestTable()
+			table.Form = nil
+
+			assert.NotPanics(t, func() { require.Error(t, draw(table)) })
+		})
+	}
+}
+
+// Every draw method reports a nil Schema as an error.
+func TestTable_NilSchemaFailsInDraw(t *testing.T) {
+
+	for name, draw := range drawCalls(&bytes.Buffer{}) {
+		t.Run(name, func(t *testing.T) {
+			table := newTestTable()
+			table.Schema = nil
+
+			assert.NotPanics(t, func() { require.Error(t, draw(table)) })
+		})
+	}
+}
+
+// Every draw method reports a nil IconProvider as an error when the table allows changes.
+func TestTable_NilIconsFailsInDraw(t *testing.T) {
+
+	for name, draw := range drawCalls(&bytes.Buffer{}) {
+		t.Run(name, func(t *testing.T) {
+			table := newTestTable()
+			table.Icons = nil
+
+			assert.NotPanics(t, func() { require.Error(t, draw(table)) })
+		})
+	}
+}
+
+// A table that allows no changes draws no controls, so it needs no IconProvider.
+func TestTable_NilIconsDrawsReadOnlyTable(t *testing.T) {
+
+	table := newTestTable().AllowNone()
+	table.Icons = nil
+
+	result, err := table.DrawViewString()
+
+	require.NoError(t, err)
+	assert.Contains(t, result, "John Connor")
+	assert.NotContains(t, result, "<button")
+}
+
+// Every draw method that takes a buffer reports a nil one as an error.
+func TestTable_NilBufferFailsInDraw(t *testing.T) {
+
+	for name, draw := range drawCalls(nil) {
+
+		// The String variants write to their own buffer
+		if strings.HasSuffix(name, "String") {
+			continue
+		}
+
+		t.Run(name, func(t *testing.T) {
+			assert.NotPanics(t, func() { require.Error(t, draw(newTestTable())) })
+		})
+	}
+}
+
+// DoEdit reports a nil Schema as an error and leaves the data unchanged.
+func TestTable_NilSchemaFailsInDoEdit(t *testing.T) {
 
 	table := newTestTable()
 	table.Schema = nil
 
-	// Contrast with TestGetTableElement_NilSchema, where the Draw path returns a
-	// clean error for exactly the same misconfiguration.
-	assert.Panics(t, func() { _ = table.DoEdit(map[string]any{"name": "x"}, 0) })
+	assert.NotPanics(t, func() { require.Error(t, table.DoEdit(map[string]any{"name": "x"}, 0)) })
+	assert.Equal(t, "John Connor", table.Object.(*testDatabase).Data[0]["name"])
 }
 
-func TestTable_NilFormPanicsInDraw(t *testing.T) {
+// DoEdit reports a nil Form as an error and leaves the data unchanged.
+func TestTable_NilFormFailsInDoEdit(t *testing.T) {
 
 	table := newTestTable()
 	table.Form = nil
 
-	assert.Panics(t, func() { _, _ = table.DrawViewString() })
+	assert.NotPanics(t, func() { require.Error(t, table.DoEdit(map[string]any{"name": "x"}, 0)) })
+	assert.Equal(t, "John Connor", table.Object.(*testDatabase).Data[0]["name"])
 }
 
-func TestTable_NilIconsPanicsInDraw(t *testing.T) {
+// DoDelete reports a nil Schema as an error and leaves the data unchanged.
+func TestTable_NilSchemaFailsInDoDelete(t *testing.T) {
 
 	table := newTestTable()
-	table.Icons = nil
+	table.Schema = nil
 
-	// The icons are only reached once rows are being rendered.
-	assert.Panics(t, func() { _, _ = table.DrawViewString() })
+	assert.NotPanics(t, func() { require.Error(t, table.DoDelete(0)) })
+	assert.Len(t, table.Object.(*testDatabase).Data, 2)
+}
+
+// Do reports a nil Schema as an error on both the edit and the delete path.
+func TestTable_NilSchemaFailsInDo(t *testing.T) {
+
+	for _, query := range []string{"edit=0", "delete=0"} {
+		t.Run(query, func(t *testing.T) {
+			table := newTestTable()
+			table.Schema = nil
+
+			assert.NotPanics(t, func() { require.Error(t, table.Do(&url.URL{RawQuery: query}, map[string]any{"name": "x"})) })
+		})
+	}
 }
 
 /******************************************
