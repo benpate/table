@@ -19,6 +19,11 @@ func (widget Table) Do(queryParams *url.URL, data map[string]any) error {
 
 	const location = "table.Widget.Do"
 
+	// RULE: A nil URL carries no query parameters, so there is nothing to do
+	if queryParams == nil {
+		return nil
+	}
+
 	query := queryParams.Query()
 
 	// If this is an edit request, then apply the data to the requested row
@@ -53,6 +58,16 @@ func (widget Table) Do(queryParams *url.URL, data map[string]any) error {
 func (widget Table) DoEdit(data map[string]any, editIndex int) error {
 
 	const location = "table.Widget.DoEdit"
+
+	// RULE: The Schema locates and writes the row, so it must not be nil
+	if widget.Schema == nil {
+		return derp.Internal(location, "Schema must not be nil", widget.Path)
+	}
+
+	// RULE: The Form names the editable columns, so it must not be nil
+	if widget.Form == nil {
+		return derp.Internal(location, "Form must not be nil", widget.Path)
+	}
 
 	// Locate the table data and validate the length of the existing array
 	tableData, err := widget.Schema.Get(widget.Object, widget.Path)
@@ -111,6 +126,11 @@ func (widget Table) DoEdit(data map[string]any, editIndex int) error {
 func (widget Table) DoDelete(deleteIndex int) error {
 
 	const location = "table.Widget.DoDelete"
+
+	// RULE: The Schema removes the row, so it must not be nil
+	if widget.Schema == nil {
+		return derp.Internal(location, "Schema must not be nil", widget.Path)
+	}
 
 	if !widget.CanDelete {
 		return derp.BadRequest(location, "Deleting is not allowed", widget.Path)

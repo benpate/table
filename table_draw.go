@@ -24,14 +24,16 @@ import (
 // on the "add", "edit", and "focus" query parameters.
 func (widget Table) Draw(params *url.URL, buffer io.Writer) error {
 
+	// RULE: A nil URL carries no query parameters, so the table draws view-only
+	if params == nil {
+		return widget.DrawView(buffer)
+	}
+
 	query := params.Query()
 
-	// Parse and clamp the focus column to a valid index, since it comes from untrusted query input.
-	// A non-numeric value parses to 0, which the clamp below treats as the first column.
+	// Parse the focus column.  A non-numeric value parses to 0, the first column,
+	// and drawTable clamps any other value that is out of range.
 	focusColumn, _ := strconv.Atoi(query.Get("focus"))
-	if (focusColumn < 0) || (focusColumn >= len(widget.Form.Children)) {
-		focusColumn = 0
-	}
 
 	// Try to ADD a row
 	if query.Get("add") == "true" {
@@ -120,6 +122,16 @@ func (widget Table) DrawEditString(index int) (string, error) {
 func (widget Table) drawTable(editRow null.Int, addRow bool, focusColumn int, buffer io.Writer) error {
 
 	const location = "table.Widget.drawTable"
+
+	// RULE: Every dependency that drawing dereferences must be present
+	if err := widget.validateDraw(buffer); err != nil {
+		return derp.Wrap(err, location, "Invalid table")
+	}
+
+	// RULE: The focus column comes from untrusted query input, so an out-of-range value focuses the first column
+	if (focusColumn < 0) || (focusColumn >= len(widget.Form.Children)) {
+		focusColumn = 0
+	}
 
 	// Collect metadata
 	tableElement, err := widget.getTableElement()
@@ -270,6 +282,33 @@ func (widget Table) drawTable(editRow null.Int, addRow bool, focusColumn int, bu
 
 	return nil
 
+}
+
+// validateDraw returns an error when the table lacks a Form, the IconProvider its controls
+// need, or a buffer to write into.
+func (widget Table) validateDraw(buffer io.Writer) error {
+
+	const location = "table.Widget.validateDraw"
+
+	// RULE: The columns come from the Form, so it must not be nil
+	if widget.Form == nil {
+		return derp.Internal(location, "Form must not be nil", widget.Path)
+	}
+
+	// RULE: The add, edit, and delete controls draw icons, so a table that allows any of them needs an IconProvider
+	if widget.Icons == nil {
+		if widget.CanAdd || widget.CanEdit || widget.CanDelete {
+			return derp.Internal(location, "Icons must not be nil when the table allows changes", widget.Path)
+		}
+	}
+
+	// RULE: The rendered table is written to the buffer, so it must not be nil
+	if buffer == nil {
+		return derp.Internal(location, "Buffer must not be nil", widget.Path)
+	}
+
+	// All present and accounted for
+	return nil
 }
 
 // cssLength returns a column width as a CSS length, reading a bare number as pixels.
